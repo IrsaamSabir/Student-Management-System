@@ -1,8 +1,10 @@
 from flask import Blueprint, request, jsonify
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
+from werkzeug.utils import secure_filename
+import os
 
-from .models import db, User, Task,Comment
+from .models import db, User, Task,Comment,FileAttachment
 
 main = Blueprint('main', __name__)
 
@@ -66,7 +68,7 @@ def create_task():
         task_name=task_name,
         description=description,
         status=status,
-        reporter_id=current_user.id  
+        reporter_id=current_user.id
     )
     db.session.add(task)
     db.session.commit()
@@ -81,6 +83,53 @@ def create_task():
         "task": task.to_dict()
     }), 201
 
+
+# Allowed file extensions
+ALLOWED_EXTENSIONS = {'pdf', 'png', 'jpg', 'jpeg', 'docx'}
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
+@main.route("/api/tasks/<int:task_id>/upload", methods=["POST"])
+@login_required
+def upload_file(task_id):
+    task = Task.query.get_or_404(task_id)
+
+    # Security check: Only allow uploader if they are the task's reporter
+    if task.reporter_id != current_user.id:
+        return jsonify({"error": "Not authorized to upload to this task"}), 403
+
+    if "file" not in request.files:
+        return jsonify({"error": "No file part"}), 400
+
+    file = request.files["file"]
+
+    if file.filename == "":
+        return jsonify({"error": "No file selected"}), 400
+
+    if file and allowed_file(file.filename):
+        filename = secure_filename(file.filename)
+
+        # Save inside "static/uploads/<task_id>/"
+        upload_folder = os.path.join("static", "uploads", str(task_id))
+        os.makedirs(upload_folder, exist_ok=True)
+
+        file_path = os.path.join(upload_folder, filename)
+        file.save(file_path)
+
+        # Save to database
+        attachment = FileAttachment(
+            filename=filename,
+            file_path=file_path,
+            file_type=filename.rsplit('.', 1)[1].lower(),
+            task_id=task_id
+        )
+        db.session.add(attachment)
+        db.session.commit()
+
+        return jsonify({"message": "File uploaded successfully", "attachment": attachment.to_dict()}), 201
+    else:
+        return jsonify({"error": "File type not allowed"}), 400
 
 @main.route("/api/tasks", methods=["GET"])
 @login_required

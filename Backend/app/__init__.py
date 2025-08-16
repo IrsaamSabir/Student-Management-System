@@ -10,7 +10,7 @@ def create_app():
     app = Flask(__name__)
 
     app.config['SECRET_KEY'] = 'your-secret-key'
-    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///db.sqlite3'
+    app.config['SQLALCHEMY_DATABASE_URI'] = SQLALCHEMY_DATABASE_URI = "postgresql://postgres:postgres@localhost/Student-Task-Management"
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
     db.init_app(app)
@@ -28,6 +28,7 @@ def create_app():
     # ✅ Register blueprint
     from .routes import main
     app.register_blueprint(main)
+    
 
     # ✅ Automatically create the database and tables
     with app.app_context():

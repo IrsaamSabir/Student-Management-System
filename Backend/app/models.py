@@ -18,8 +18,8 @@ class Task(db.Model):
     reporter = db.relationship('User', backref='tasks')
     status = db.Column(db.String(50), default='To Do')
 
-    # Relationship to comments
     comments = db.relationship('Comment', backref='task', lazy=True, cascade="all, delete")
+    attachments = db.relationship('FileAttachment', backref='task', lazy=True, cascade="all, delete")
 
     def to_dict(self):
         return {
@@ -29,7 +29,8 @@ class Task(db.Model):
             "status": self.status,
             "reporter": self.reporter.username,
             "reporter_id": self.reporter_id,
-            "comments": [c.to_dict() for c in self.comments]
+            "comments": [c.to_dict() for c in self.comments],
+            "attachments": [a.to_dict() for a in self.attachments]
         }
 
 class Comment(db.Model):
@@ -44,4 +45,25 @@ class Comment(db.Model):
             "text": self.text,
             "task_id": self.task_id,
             "created_at": self.created_at.isoformat()
+        }
+
+
+class FileAttachment(db.Model):
+    __tablename__ = "file_attachments"
+
+    id = db.Column(db.Integer, primary_key=True)
+    filename = db.Column(db.String(255), nullable=False)
+    file_path = db.Column(db.String(500), nullable=False)
+    file_type = db.Column(db.String(50), nullable=True)
+    uploaded_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    task_id = db.Column(db.Integer, db.ForeignKey("task.id"), nullable=False)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "filename": self.filename,
+            "file_path": self.file_path,
+            "file_type": self.file_type,
+            "uploaded_at": self.uploaded_at.isoformat()
         }
